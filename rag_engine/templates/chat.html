@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Naija Constitution AI</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; display: flex; height: 100vh; background: #f4f7f6; }
+
+        .sidebar { width: 260px; background: #008751; color: white; padding: 30px; display: flex; flex-direction: column; flex-shrink: 0; }
+        .logo { font-weight: 700; font-size: 1.1rem; line-height: 1.2; margin-bottom: 20px; }
+        
+        .main-content { flex-grow: 1; display: flex; flex-direction: column; background: #fff; position: relative; }
+        .top-bar { padding: 15px 30px; text-align: right; font-size: 11px; color: #888; border-bottom: 1px solid #f0f0f0; }
+
+        #chat-window { flex-grow: 1; overflow-y: auto; padding: 40px 15%; display: flex; flex-direction: column; gap: 20px; }
+
+        .msg { max-width: 85%; padding: 15px 20px; border-radius: 12px; font-size: 15px; line-height: 1.5; }
+        .user { background: #008751; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .bot { background: #f1f3f4; color: #333; align-self: flex-start; border-bottom-left-radius: 2px; }
+        
+        /* Loading Animation */
+        .loading-dots { display: flex; gap: 4px; padding: 5px 0; }
+        .dot { width: 8px; height: 8px; background: #999; border-radius: 50%; animation: pulse 1.4s infinite; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+        .input-wrapper { padding: 30px 15%; border-top: 1px solid #eee; }
+        .input-group { display: flex; background: #fff; border: 2px solid #e0e0e0; border-radius: 30px; padding: 6px; }
+        input { flex-grow: 1; border: none; padding: 10px 20px; outline: none; font-size: 15px; }
+        button { background: #008751; color: white; border: none; padding: 10px 25px; border-radius: 25px; font-weight: 600; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo">🇳🇬 NIGERIAN<br>CONSTITUTION RAG</div>
+    </div>
+
+    <div class="main-content">
+        <div class="top-bar">Disclaimer: AI Tool. Verify with Official Gazette.</div>
+        <div id="chat-window">
+            <div class="msg bot">Ask me about your rights or Nigerian law.</div>
+        </div>
+
+        <div class="input-wrapper">
+            <div class="input-group">
+                <input type="text" id="userInput" placeholder="Ask about your fundamental rights..." autocomplete="off">
+                <button id="sendBtn">Ask AI</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chatWindow = document.getElementById('chat-window');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        async function handleSend() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            // 1. Add User Message
+            chatWindow.innerHTML += `<div class="msg user">${text}</div>`;
+            userInput.value = "";
+            
+            // 2. Add Loading Message
+            const loadingId = 'loading-' + Date.now();
+            chatWindow.innerHTML += `
+                <div class="msg bot" id="${loadingId}">
+                    <div class="loading-dots">
+                        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                    </div>
+                </div>`;
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+
+            try {
+                const response = await fetch('/api/chat/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                    body: JSON.stringify({ query: text })
+                });
+                const data = await response.json();
+
+                // 3. Replace Loading with Actual Answer
+                const loadingEl = document.getElementById(loadingId);
+                const sourceTag = data.sources ? `<br><small style="color:#008751"><b>Sources:</b> ${data.sources.join(', ')}</small>` : '';
+                loadingEl.innerHTML = `${data.answer} ${sourceTag}`;
+                
+            } catch (err) {
+                document.getElementById(loadingId).innerHTML = "Sorry, I encountered an error. Please try again.";
+            }
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        sendBtn.addEventListener('click', handleSend);
+        userInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleSend(); });
+    </script>
+</body>
+</html>
