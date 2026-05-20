@@ -13,17 +13,18 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - OLLAMA_BASE_URL=http://ollama:11434
-    command: >
-      sh -c "python manage.py migrate &&
-             python manage.py runserver 0.0.0.0:8000"
-  
-  ollama:
-    image: ollama/ollama
-    ports:
-      - "11434:11434"
+
+  nginx:
+    image: nginx:1.25-alpine
+    restart: always
     volumes:
-      - ollama_data:/root/.ollama  # Persists Ollama's data
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_volume:/app/staticfiles:ro
+    ports:
+      - "80:80"                        # Public web traffic enters here
+    depends_on:
+      - web
 
 volumes:
   chroma_data:
-  ollama_data:
+  static_volume:

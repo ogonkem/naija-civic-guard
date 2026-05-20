@@ -50,10 +50,17 @@ The system generates a detailed eval_report.md (as seen in the logs) which track
    
    pip install -r requirements.txt
    
-   2. Environment Setup: Add your HuggingFace token to a .env file:
+   2. Environment Setup: 
    
    HF_API_TOKEN=your_token_here
    OLLAMA_BASE_URL=http://localhost:11434
+   LANGSMITH_TRACING=true
+   LANGSMITH_ENDPOINT=https://eu.api.smith.langchain.com
+   LANGSMITH_API_KEY=<LANGSMITH_API_KEY>
+   LANGSMITH_PROJECT="Naija-Civic-Guard"
+   HF_API_TOKEN=<HF_API_TOKEN>
+   GROQ_API_KEY=<GROQ_API_KEY>
+   GROQ_LLM_MODEL=llama-3.1-8b-instant
    
    3. Process the Constitution:
    
@@ -66,6 +73,10 @@ The system generates a detailed eval_report.md (as seen in the logs) which track
    5. Start the Server:
    
    python manage.py runserver
+
+   6. Test:
+
+   python manage.pt test
    
    
 ## Docker Deployment

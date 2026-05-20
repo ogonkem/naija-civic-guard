@@ -21,5 +21,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy project
 COPY . .
 
-# Run entrypoint script or start server
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# setup entrypoint script
+RUN chmod +x /app/entrypoint.sh
+
+# Run entrypoint script
+ENTRYPOINT ["/app/entrypoint.sh"]

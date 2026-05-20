@@ -10,9 +10,9 @@ db.sqlite3
 
 # --- Django Specific ---
 db.sqlite3
-media/
-static/
-staticfiles/
+# media/
+# static/
+# staticfiles/
 .python-version
 
 # --- RAG & Vector Database ---

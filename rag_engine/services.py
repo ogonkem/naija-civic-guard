@@ -11,6 +11,7 @@ Make sure to have the ChromaDB vector store set up and the Ollama model running 
 
 import logging
 import os
+import json
 from dotenv import load_dotenv
 from huggingface_hub import login
 from langchain_chroma import Chroma
@@ -19,6 +20,7 @@ from langchain_ollama import ChatOllama
 from langchain_classic.chains.retrieval_qa.base import RetrievalQA
 from langchain_core.prompts import PromptTemplate
 from huggingface_hub import login
+from langchain_groq import ChatGroq 
 
 logger = logging.getLogger(__name__)
 OLLAMA_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
@@ -47,8 +49,14 @@ class RagService:
         # other llm code options: ChatOpenAI, ChatAnthropic, etc. depending on your setup
         # self.llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0)
         # self.llm = ChatAnthropic(model="claude-2", temperature=0)
+        # self.llm = ChatOllama(model="llama3", temperature=0, base_url=OLLAMA_URL)
+        self.llm = ChatGroq(
+            model=os.getenv("GROQ_LLM_MODEL", "llama-3.1-8b-instant"),
+            temperature=0,
+            timeout=30,
+            max_retries=2
+        )
         
-        self.llm = ChatOllama(model="llama3", temperature=0, base_url=OLLAMA_URL)
 
         # 4. Custom System Prompt for Legal Precision
         template = """You are a legal expert on the Nigerian Constitution. 
@@ -68,7 +76,7 @@ class RagService:
             qa_chain = RetrievalQA.from_chain_type(
                 llm=self.llm,
                 chain_type="stuff",
-                retriever=self.vectorstore.as_retriever(search_kwargs={"k": 10}),
+                retriever=self.vectorstore.as_retriever(search_kwargs={"k": 8}),
                 return_source_documents=True,
                 chain_type_kwargs={"prompt": self.QA_PROMPT}
             )
@@ -89,4 +97,42 @@ class RagService:
         except Exception as e:
             logger.error(f"RAG Query Error: {e}")
             return {"error": str(e)}
+        
+    def query_stream(self, user_query: str):
+        """Streams responses token-by-token along with metadata as JSON chunks."""
+        try:
+            # Note: Changed k from 10 to 4. Reading 10 constitutional sections 
+            # takes too long for the LLM attention mechanism and causes massive lag.
+            retriever = self.vectorstore.as_retriever(search_kwargs={"k": 4})
+            
+            # Step 1: Immediately fetch documents from the Vector DB
+            docs = retriever.invoke(user_query)
+            sources = list(set([doc.metadata.get("section") for doc in docs]))
+            
+            # Step 2: Send metadata block down the stream first so UI can use it
+            metadata_payload = {
+                "type": "metadata",
+                "sources": sources,
+                "retrieved_contexts": [doc.page_content for doc in docs]
+            }
+            yield json.dumps(metadata_payload) + "\n"
+            
+            # Step 3: Format context and link it to the streaming prompt
+            context_text = "\n\n".join([doc.page_content for doc in docs])
+            
+            # Format the prompt manually
+            formatted_prompt = self.QA_PROMPT.format(context=context_text, question=user_query)
+            
+            # Step 4: Stream the raw text chunks directly from the Ollama model
+            for chunk in self.llm.stream(formatted_prompt):
+                token_payload = {
+                    "type": "token",
+                    "text": chunk.content
+                }
+                yield json.dumps(token_payload) + "\n"
+                
+        except Exception as e:
+            logger.error(f"RAG Stream Error: {e}")
+            yield json.dumps({"type": "error", "error": str(e)}) + "\n"
+        
 
